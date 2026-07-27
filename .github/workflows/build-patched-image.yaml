@@ -1,0 +1,48 @@
+---
+# Builds a patched MouseSearch image for home-ops while the upstream fix
+# (sevenlayercookie/MouseSearch#55) is pending. Delete this branch once the
+# fix lands upstream and the cluster is back on the official `latest` tag.
+name: build-patched-image
+
+on:
+  push:
+    branches: ["patched-image"]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # amd64 (control planes) and arm64 (pi workers) are both untainted,
+      # so the image has to run on either.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          tags: |
+            ghcr.io/casmith/mousesearch:tid-fix
+            ghcr.io/casmith/mousesearch:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
